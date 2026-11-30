@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>To-Do</title>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --card: #ffffff;
+    --text: #1b1d21;
+    --muted: #8a8f98;
+    --border: #e6e8eb;
+    --accent: #4f46e5;
+    --accent-hover: #4338ca;
+    --danger: #ef4444;
+    --done: #a0a4ab;
+    --chip: #eef0f3;
+    --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 8px 24px rgba(0,0,0,0.05);
+    --p-high: #ef4444;
+    --p-med: #f59e0b;
+    --p-low: #10b981;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16181d;
+      --card: #1f2228;
+      --text: #e8eaed;
+      --muted: #8a8f98;
+      --border: #2c2f36;
+      --accent: #6366f1;
+      --accent-hover: #7c7ff5;
+      --done: #5c616b;
+      --chip: #2c2f36;
+      --shadow: 0 1px 3px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.25);
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 40px 16px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .app { width: 100%; max-width: 560px; }
+  header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 20px;
+  }
+  h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+  .count { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  /* Lists tab bar */
+  .lists {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .list-tab {
+    font-size: 13px;
+    font-weight: 500;
+    padding: 7px 13px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--card);
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .list-tab:hover { color: var(--text); }
+  .list-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .list-tab .x {
+    font-size: 15px; line-height: 1; opacity: 0.6;
+  }
+  .list-tab .x:hover { opacity: 1; }
+  .list-add {
+    font-size: 18px; line-height: 1;
+    width: 32px; height: 32px;
+    border: 1px dashed var(--border);
+    border-radius: 999px;
+    background: none; color: var(--muted);
+    cursor: pointer; transition: all 0.15s;
+  }
+  .list-add:hover { color: var(--accent); border-color: var(--accent); }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  form.add-form { padding: 16px; border-bottom: 1px solid var(--border); }
+  .row1 { display: flex; gap: 8px; }
+  #input {
+    flex: 1; font-size: 15px; padding: 12px 14px;
+    border: 1px solid var(--border); border-radius: 10px;
+    background: var(--bg); color: var(--text);
+    outline: none; transition: border-color 0.15s;
+  }
+  #input:focus { border-color: var(--accent); }
+  button.add {
+    font-size: 15px; font-weight: 600; padding: 0 20px;
+    border: none; border-radius: 10px;
+    background: var(--accent); color: #fff; cursor: pointer;
+    transition: background 0.15s;
+  }
+  button.add:hover { background: var(--accent-hover); }
+  .row2 {
+    display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap;
+  }
+  .row2 input, .row2 select {
+    font-size: 13px; padding: 8px 10px;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: var(--bg); color: var(--text); outline: none;
+  }
+  .row2 input:focus, .row2 select:focus { border-color: var(--accent); }
+  .row2 input[type=date] { color: var(--muted); }
+  #tags-in { flex: 1; min-width: 120px; }
+
+  ul { list-style: none; }
+  li {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--border);
+    animation: slideIn 0.2s ease;
+    position: relative;
+  }
+  li:last-child { border-bottom: none; }
+  li.dragging { opacity: 0.4; }
+  li.drag-over { border-top: 2px solid var(--accent); }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .handle {
+    cursor: grab; color: var(--border); font-size: 16px;
+    padding-top: 2px; user-select: none; flex-shrink: 0;
+    transition: color 0.15s;
+  }
+  li:hover .handle { color: var(--muted); }
+  .check {
+    appearance: none; width: 22px; height: 22px; flex-shrink: 0;
+    border: 2px solid var(--border); border-radius: 7px;
+    cursor: pointer; position: relative; transition: all 0.15s;
+    margin-top: 1px;
+  }
+  .check:hover { border-color: var(--accent); }
+  .check:checked { background: var(--accent); border-color: var(--accent); }
+  .check:checked::after {
+    content: ""; position: absolute; left: 6px; top: 2px;
+    width: 5px; height: 10px; border: solid #fff;
+    border-width: 0 2px 2px 0; transform: rotate(45deg);
+  }
+  .body { flex: 1; min-width: 0; }
+  .text {
+    font-size: 15px; word-break: break-word; cursor: pointer;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .prio-dot {
+    width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+  }
+  .prio-high { background: var(--p-high); }
+  .prio-med { background: var(--p-med); }
+  .prio-low { background: var(--p-low); }
+  li.done .text-label { color: var(--done); text-decoration: line-through; }
+  .meta { display: flex; gap: 6px; margin-top: 5px; flex-wrap: wrap; align-items: center; }
+  .tag {
+    font-size: 11px; font-weight: 500; padding: 2px 8px;
+    border-radius: 999px; background: var(--chip); color: var(--muted);
+  }
+  .due {
+    font-size: 11px; font-weight: 500; padding: 2px 8px;
+    border-radius: 999px; background: var(--chip); color: var(--muted);
+    display: inline-flex; align-items: center; gap: 4px;
+  }
+  .due.overdue { background: rgba(239,68,68,0.12); color: var(--p-high); }
+  .due.today { background: rgba(245,158,11,0.14); color: var(--p-med); }
+  .edit-input {
+    width: 100%; font-size: 15px; padding: 4px 6px;
+    border: 1px solid var(--accent); border-radius: 6px;
+    background: var(--bg); color: var(--text); outline: none;
+  }
+  .actions { display: flex; gap: 2px; flex-shrink: 0; }
+  .icon-btn {
+    background: none; border: none; color: var(--muted);
+    font-size: 15px; line-height: 1; cursor: pointer;
+    padding: 5px 7px; border-radius: 6px; opacity: 0;
+    transition: all 0.15s;
+  }
+  li:hover .icon-btn { opacity: 0.75; }
+  .icon-btn:hover { opacity: 1 !important; background: var(--chip); }
+  .icon-btn.del:hover { color: var(--danger); background: rgba(239,68,68,0.1); }
+
+  .empty { padding: 48px 16px; text-align: center; color: var(--muted); font-size: 15px; }
+
+  .filters {
+    display: flex; gap: 4px; padding: 12px 16px;
+    border-top: 1px solid var(--border);
+    align-items: center; justify-content: space-between; flex-wrap: wrap;
+  }
+  .filter-group { display: flex; gap: 4px; }
+  .filter {
+    font-size: 13px; padding: 6px 12px; border: none;
+    border-radius: 8px; background: none; color: var(--muted);
+    cursor: pointer; transition: all 0.15s;
+  }
+  .filter:hover { color: var(--text); }
+  .filter.active { background: var(--accent); color: #fff; }
+  .clear {
+    font-size: 13px; border: none; background: none;
+    color: var(--muted); cursor: pointer; padding: 6px 8px; border-radius: 8px;
+  }
+  .clear:hover { color: var(--danger); }
+</style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>To-Do</h1>
+      <span class="count" id="count"></span>
+    </header>
+
+    <div class="lists" id="lists"></div>
+
+    <div class="card">
+      <form class="add-form" id="form">
+        <div class="row1">
+          <input id="input" type="text" placeholder="Add a task…" autocomplete="off" autofocus />
+          <button class="add" type="submit">Add</button>
+        </div>
+        <div class="row2">
+          <select id="prio-in" title="Priority">
+            <option value="none">No priority</option>
+            <option value="high">High</option>
+            <option value="med">Medium</option>
+            <option value="low">Low</option>
+          </select>
+          <input id="due-in" type="date" title="Due date" />
+          <input id="tags-in" type="text" placeholder="tags, comma separated" autocomplete="off" />
+        </div>
+      </form>
+
+      <ul id="list"></ul>
+
+      <div class="filters">
+        <div class="filter-group">
+          <button class="filter active" data-filter="all">All</button>
+          <button class="filter" data-filter="active">Active</button>
+          <button class="filter" data-filter="done">Done</button>
+        </div>
+        <button class="clear" id="clear">Clear completed</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const KEY = "todo.data.v2";
+
+  function uid() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  // ---- State ----
+  let data = load();
+
+  function load() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(KEY));
+      if (raw && raw.lists && raw.lists.length) return raw;
+    } catch {}
+    const firstId = uid();
+    return { activeList: firstId, lists: [{ id: firstId, name: "My Tasks", todos: [] }] };
+  }
+  function save() { localStorage.setItem(KEY, JSON.stringify(data)); }
+
+  function activeList() {
+    return data.lists.find(l => l.id === data.activeList) || data.lists[0];
+  }
+
+  let filter = "all";
+  let editingId = null;
+
+  // ---- Elements ----
+  const listEl = document.getElementById("list");
+  const listsEl = document.getElementById("lists");
+  const formEl = document.getElementById("form");
+  const inputEl = document.getElementById("input");
+  const prioEl = document.getElementById("prio-in");
+  const dueEl = document.getElementById("due-in");
+  const tagsEl = document.getElementById("tags-in");
+  const countEl = document.getElementById("count");
+  const clearEl = document.getElementById("clear");
+
+  // ---- Add task ----
+  formEl.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const text = inputEl.value.trim();
+    if (!text) return;
+    const tags = tagsEl.value.split(",").map(t => t.trim()).filter(Boolean);
+    activeList().todos.unshift({
+      id: uid(), text, done: false,
+      priority: prioEl.value,
+      due: dueEl.value || null,
+      tags
+    });
+    inputEl.value = ""; tagsEl.value = ""; dueEl.value = ""; prioEl.value = "none";
+    save(); render(); inputEl.focus();
+  });
+
+  clearEl.addEventListener("click", () => {
+    activeList().todos = activeList().todos.filter(t => !t.done);
+    save(); render();
+  });
+
+  document.querySelectorAll(".filter").forEach(btn => {
+    btn.addEventListener("click", () => {
+      filter = btn.dataset.filter;
+      document.querySelectorAll(".filter").forEach(b => b.classList.toggle("active", b === btn));
+      render();
+    });
+  });
+
+  // ---- Task ops ----
+  function toggle(id) {
+    const t = activeList().todos.find(t => t.id === id);
+    if (t) { t.done = !t.done; save(); render(); }
+  }
+  function remove(id) {
+    activeList().todos = activeList().todos.filter(t => t.id !== id);
+    save(); render();
+  }
+  function startEdit(id) { editingId = id; render(); }
+  function commitEdit(id, value) {
+    const t = activeList().todos.find(t => t.id === id);
+    const v = value.trim();
+    if (t && v) t.text = v;
+    editingId = null; save(); render();
+  }
+
+  // ---- Lists ----
+  function switchList(id) { data.activeList = id; editingId = null; save(); renderLists(); render(); }
+  function addList() {
+    const name = prompt("Name your new list:");
+    if (!name || !name.trim()) return;
+    const id = uid();
+    data.lists.push({ id, name: name.trim(), todos: [] });
+    data.activeList = id; save(); renderLists(); render();
+  }
+  function deleteList(id, e) {
+    e.stopPropagation();
+    if (data.lists.length === 1) { alert("You need at least one list."); return; }
+    const list = data.lists.find(l => l.id === id);
+    if (!confirm(`Delete list "${list.name}" and its tasks?`)) return;
+    data.lists = data.lists.filter(l => l.id !== id);
+    if (data.activeList === id) data.activeList = data.lists[0].id;
+    save(); renderLists(); render();
+  }
+
+  function renderLists() {
+    listsEl.innerHTML = "";
+    data.lists.forEach(l => {
+      const tab = document.createElement("button");
+      tab.className = "list-tab" + (l.id === data.activeList ? " active" : "");
+      const label = document.createElement("span");
+      label.textContent = l.name;
+      tab.appendChild(label);
+      const x = document.createElement("span");
+      x.className = "x"; x.innerHTML = "&times;"; x.title = "Delete list";
+      x.addEventListener("click", (e) => deleteList(l.id, e));
+      tab.appendChild(x);
+      tab.addEventListener("click", () => switchList(l.id));
+      listsEl.appendChild(tab);
+    });
+    const add = document.createElement("button");
+    add.className = "list-add"; add.innerHTML = "+"; add.title = "New list";
+    add.addEventListener("click", addList);
+    listsEl.appendChild(add);
+  }
+
+  // ---- Due date formatting ----
+  function dueInfo(due) {
+    if (!due) return null;
+    const today = new Date(); today.setHours(0,0,0,0);
+    const d = new Date(due + "T00:00:00");
+    const diff = Math.round((d - today) / 86400000);
+    let cls = "", label;
+    const opts = { month: "short", day: "numeric" };
+    if (diff < 0) { cls = "overdue"; label = (diff === -1 ? "Yesterday" : d.toLocaleDateString(undefined, opts)); }
+    else if (diff === 0) { cls = "today"; label = "Today"; }
+    else if (diff === 1) { label = "Tomorrow"; }
+    else { label = d.toLocaleDateString(undefined, opts); }
+    return { cls, label };
+  }
+
+  // ---- Drag & drop reorder ----
+  let dragId = null;
+  function onDragStart(e, id) { dragId = id; e.currentTarget.classList.add("dragging"); }
+  function onDragEnd(e) {
+    e.currentTarget.classList.remove("dragging");
+    document.querySelectorAll("li.drag-over").forEach(li => li.classList.remove("drag-over"));
+    dragId = null;
+  }
+  function onDragOver(e, li) { e.preventDefault(); li.classList.add("drag-over"); }
+  function onDragLeave(e, li) { li.classList.remove("drag-over"); }
+  function onDrop(e, targetId) {
+    e.preventDefault();
+    if (!dragId || dragId === targetId) return;
+    const arr = activeList().todos;
+    const from = arr.findIndex(t => t.id === dragId);
+    const to = arr.findIndex(t => t.id === targetId);
+    if (from < 0 || to < 0) return;
+    const [moved] = arr.splice(from, 1);
+    arr.splice(to, 0, moved);
+    save(); render();
+  }
+
+  // ---- Render ----
+  function render() {
+    const todos = activeList().todos;
+    const visible = todos.filter(t =>
+      filter === "all" ? true : filter === "active" ? !t.done : t.done
+    );
+
+    listEl.innerHTML = "";
+    if (visible.length === 0) {
+      const div = document.createElement("div");
+      div.className = "empty";
+      div.textContent = todos.length === 0
+        ? "Nothing here yet. Add your first task above."
+        : "No tasks in this view.";
+      listEl.appendChild(div);
+    } else {
+      visible.forEach(t => {
+        const li = document.createElement("li");
+        if (t.done) li.classList.add("done");
+        li.draggable = (filter === "all" && editingId !== t.id);
+        li.addEventListener("dragstart", (e) => onDragStart(e, t.id));
+        li.addEventListener("dragend", onDragEnd);
+        li.addEventListener("dragover", (e) => onDragOver(e, li));
+        li.addEventListener("dragleave", (e) => onDragLeave(e, li));
+        li.addEventListener("drop", (e) => onDrop(e, t.id));
+
+        const handle = document.createElement("span");
+        handle.className = "handle"; handle.textContent = "⠿";
+        handle.title = "Drag to reorder";
+
+        const check = document.createElement("input");
+        check.type = "checkbox"; check.className = "check"; check.checked = t.done;
+        check.addEventListener("change", () => toggle(t.id));
+
+        const body = document.createElement("div");
+        body.className = "body";
+
+        const textRow = document.createElement("div");
+        textRow.className = "text";
+
+        if (t.priority && t.priority !== "none") {
+          const dot = document.createElement("span");
+          dot.className = "prio-dot prio-" + t.priority;
+          dot.title = t.priority + " priority";
+          textRow.appendChild(dot);
+        }
+
+        if (editingId === t.id) {
+          const edit = document.createElement("input");
+          edit.className = "edit-input"; edit.value = t.text;
+          let handled = false;
+          edit.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") { handled = true; commitEdit(t.id, edit.value); }
+            if (e.key === "Escape") { handled = true; editingId = null; render(); }
+          });
+          edit.addEventListener("blur", () => {
+            if (handled || editingId !== t.id) return;
+            commitEdit(t.id, edit.value);
+          });
+          textRow.appendChild(edit);
+          body.appendChild(textRow);
+          setTimeout(() => { edit.focus(); edit.select(); }, 0);
+        } else {
+          const label = document.createElement("span");
+          label.className = "text-label"; label.textContent = t.text;
+          label.addEventListener("click", () => toggle(t.id));
+          textRow.appendChild(label);
+          body.appendChild(textRow);
+
+          const meta = document.createElement("div");
+          meta.className = "meta";
+          const di = dueInfo(t.due);
+          if (di) {
+            const due = document.createElement("span");
+            due.className = "due " + di.cls;
+            due.innerHTML = "🗓 " + di.label;
+            meta.appendChild(due);
+          }
+          (t.tags || []).forEach(tag => {
+            const el = document.createElement("span");
+            el.className = "tag"; el.textContent = "#" + tag;
+            meta.appendChild(el);
+          });
+          if (meta.children.length) body.appendChild(meta);
+        }
+
+        const actions = document.createElement("div");
+        actions.className = "actions";
+        if (editingId !== t.id) {
+          const edit = document.createElement("button");
+          edit.className = "icon-btn"; edit.innerHTML = "✎"; edit.title = "Edit";
+          edit.addEventListener("click", () => startEdit(t.id));
+          actions.appendChild(edit);
+        }
+        const del = document.createElement("button");
+        del.className = "icon-btn del"; del.innerHTML = "&times;"; del.title = "Delete";
+        del.addEventListener("click", () => remove(t.id));
+        actions.appendChild(del);
+
+        li.append(handle, check, body, actions);
+        listEl.appendChild(li);
+      });
+    }
+
+    const left = todos.filter(t => !t.done).length;
+    countEl.textContent = todos.length === 0 ? "" : `${left} left · ${todos.length} total`;
+    clearEl.style.display = todos.some(t => t.done) ? "" : "none";
+  }
+
+  renderLists();
+  render();
+</script>
+</body>
+</html>
